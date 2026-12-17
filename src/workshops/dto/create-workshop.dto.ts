@@ -1,20 +1,31 @@
-import { ArrayMinSize, IsArray, IsNumber, IsString } from "class-validator";
+
+import {
+    IsNumber,
+    IsOptional,
+    IsString,
+} from 'class-validator';
 
 export class CreateWorkshopDto {
     @IsString()
-    name: string;
+    name!: string;
 
     @IsString()
-    phoneNumber: string;
+    phoneNumber!: string;
 
     @IsString()
-    address: string;
+    address!: string;
 
-    @IsNumber({ maxDecimalPlaces: 1})
-    rating: number;
+    @IsNumber()
+    latitude!: number;
 
-    @IsArray()
-    @ArrayMinSize(1)
+    @IsNumber()
+    longitude!: number;
+
+    @IsOptional()
     @IsString()
-    serviceTypes: string[];
+    description?: string;
+
+    @IsOptional()
+    @IsNumber()
+    rating?: number;
 }
