@@ -7,12 +7,14 @@ import { AuthModule } from './auth/auth.module.js';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaService } from './prisma/prisma.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { CarsModule } from './cars/cars.module.js';
+import { BookingsModule } from './bookings/bookings.module.js';
 
 @Module({
   imports: [UsersModule, WorkshopsModule, AuthModule, ConfigModule.forRoot({
     isGlobal: true,
     envFilePath: '.env'
-  }), PrismaModule],
+  }), PrismaModule, CarsModule, BookingsModule],
   controllers: [AppController],
   providers: [AppService, PrismaService],
 })

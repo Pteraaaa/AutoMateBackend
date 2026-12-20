@@ -51,19 +51,37 @@ export class UsersService {
     });
   }
 
-  async findUserProfileById(userId: number){
-    return this.prismaService.user.findUnique({
-      where: {
-        id: userId
+  
+async findUserProfileById(userId: number) {
+  return this.prismaService.user.findUnique({
+    where: {
+      id: userId,
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phoneNumber: true,
+
+      // Include the user's registered cars
+      cars: {
+        orderBy: {
+          createdAt: 'desc',
+        },
+        select: {
+          id: true,
+          brand: true,
+          model: true,
+          year: true,
+          licensePlate: true,
+          transmission: true,
+          fuelType: true,
+        },
       },
-      select : {
-        id: true,
-        name: true,
-        email: true,
-        phoneNumber: true
-      }
-    })
-  }
+    },
+  });
+}
+
 
   update(id: number, updateUserDto: UpdateUserDto) {
     return `This action updates a #${id} user`;
