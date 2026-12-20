@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import * as bcrypt from 'bcrypt';
 
 export type User = any;
 
@@ -11,23 +10,18 @@ export class UsersService {
   constructor(private readonly prismaService: PrismaService){}
 
   async createUser(createUserDto: CreateUserDto) {
-
-    const user = await this.prismaService.user.create({
+    return this.prismaService.user.create({
       data: {
         name: createUserDto.name,
         email: createUserDto.email,
         phoneNumber: createUserDto.phoneNumber,
-      }
-    })
-
-    await this.prismaService.credential.create({
-      data: {
-        password: createUserDto.password,
-        userId: user.id
-      }
-    })
-
-    return user;
+        credential: {
+          create: {
+            password: createUserDto.password,
+          },
+        },
+      },
+    });
   }
 
   async findUserByEmail(email: string){
@@ -36,6 +30,14 @@ export class UsersService {
         email: email
       }
     })
+  }
+
+  async findUserByPhoneNumber(phoneNumber: string) {
+    return this.prismaService.user.findUnique({
+      where: {
+        phoneNumber,
+      },
+    });
   }
 
   async findUserWithCredentialByEmail(email: string){
