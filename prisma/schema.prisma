@@ -149,10 +149,11 @@ enum ServiceType{
   MECHANIC
 }
 
-enum BookingStatus{
+enum BookingStatus {
   PENDING
   CONFIRMED
   IN_PROGRESS
   COMPLETED
   CANCELLED
+  REJECTED
 }

@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateWorkshopDto } from './dto/create-workshop.dto.js';
@@ -9,10 +10,28 @@ import { UpdateWorkshopDto } from './dto/update-workshop.dto.js';
 import { CreateWorkshopServiceDto } from './dto/create-workshop-service.dto.js';
 import type { WorkshopServiceType } from './dto/create-workshop-service.dto.js';
 import { UpdateWorkshopServiceDto } from './dto/update-workshop-service.dto.js';
+import { BookingStatus } from '@prisma/client';
 
 @Injectable()
 export class WorkshopsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private readonly bookingInclude = {
+    user: {
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phoneNumber: true,
+      },
+    },
+    car: true,
+    services: {
+      include: {
+        workshopService: true,
+      },
+    },
+  };
 
   // Retrieve all workshops and their services
   async findAll() {
@@ -47,6 +66,16 @@ export class WorkshopsService {
   // Remaining CRUD operations will be implemented next
 
   async create(ownerId: number, dto: CreateWorkshopDto) {
+    const existingWorkshop = await this.prisma.workshop.findUnique({
+      where: {
+        ownerId,
+      },
+    });
+
+    if (existingWorkshop) {
+      throw new ConflictException('You already have a registered workshop.');
+    }
+
     return this.prisma.workshop.create({
       data: {
         name: dto.name,
@@ -62,6 +91,9 @@ export class WorkshopsService {
             id: ownerId,
           },
         },
+      },
+      include: {
+        services: true,
       },
     });
   }
@@ -214,5 +246,252 @@ export class WorkshopsService {
 
       throw error;
     }
+  }
+
+  async findMyWorkshop(userId: number) {
+    const workshop = await this.prisma.workshop.findUnique({
+      where: {
+        ownerId: userId,
+      },
+      include: {
+        services: true,
+      },
+    });
+
+    if (!workshop) {
+      throw new NotFoundException('You have not registered a workshop yet.');
+    }
+
+    return workshop;
+  }
+
+  async updateMyWorkshop(userId: number, dto: UpdateWorkshopDto) {
+    const workshop = await this.findMyWorkshop(userId);
+
+    return this.prisma.workshop.update({
+      where: {
+        id: workshop.id,
+      },
+      data: dto,
+      include: {
+        services: true,
+      },
+    });
+  }
+
+  async createMyService(userId: number, dto: CreateWorkshopServiceDto) {
+    const workshop = await this.findMyWorkshop(userId);
+
+    try {
+      return await this.prisma.workshopService.create({
+        data: {
+          service: dto.service as WorkshopServiceType,
+          price: dto.price,
+          duration: dto.duration,
+          workshopId: workshop.id,
+        },
+      });
+    } catch (error: unknown) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'This service already exists in your workshop.',
+        );
+      }
+
+      throw error;
+    }
+  }
+
+  async findMyServices(userId: number) {
+    const workshop = await this.findMyWorkshop(userId);
+
+    return this.prisma.workshopService.findMany({
+      where: {
+        workshopId: workshop.id,
+      },
+      orderBy: {
+        service: 'asc',
+      },
+    });
+  }
+
+  async updateMyService(
+    userId: number,
+    serviceId: number,
+    dto: UpdateWorkshopServiceDto,
+  ) {
+    const workshop = await this.findMyWorkshop(userId);
+
+    const service = await this.prisma.workshopService.findFirst({
+      where: {
+        id: serviceId,
+        workshopId: workshop.id,
+      },
+    });
+
+    if (!service) {
+      throw new NotFoundException('Service not found.');
+    }
+
+    return this.prisma.workshopService.update({
+      where: {
+        id: serviceId,
+      },
+      data: dto,
+    });
+  }
+
+  async removeMyService(userId: number, serviceId: number) {
+    const workshop = await this.findMyWorkshop(userId);
+
+    const service = await this.prisma.workshopService.findFirst({
+      where: {
+        id: serviceId,
+        workshopId: workshop.id,
+      },
+    });
+
+    if (!service) {
+      throw new NotFoundException('Service not found.');
+    }
+
+    try {
+      return await this.prisma.workshopService.delete({
+        where: {
+          id: serviceId,
+        },
+      });
+    } catch (error: unknown) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2003'
+      ) {
+        throw new ConflictException(
+          'This service is associated with existing bookings.',
+        );
+      }
+
+      throw error;
+    }
+  }
+
+  async findMyBookings(userId: number, status?: BookingStatus) {
+    const workshop = await this.findMyWorkshop(userId);
+
+    return this.prisma.booking.findMany({
+      where: {
+        workshopId: workshop.id,
+        ...(status ? { status } : {}),
+      },
+      include: this.bookingInclude,
+      orderBy: {
+        appointmentAt: 'asc',
+      },
+    });
+  }
+
+  async findMyBooking(userId: number, bookingId: number) {
+    const workshop = await this.findMyWorkshop(userId);
+
+    const booking = await this.prisma.booking.findFirst({
+      where: {
+        id: bookingId,
+        workshopId: workshop.id,
+      },
+      include: this.bookingInclude,
+    });
+
+    if (!booking) {
+      throw new NotFoundException('Booking not found.');
+    }
+
+    return booking;
+  }
+
+  private async transitionBooking(
+    userId: number,
+    bookingId: number,
+    fromStatus: BookingStatus,
+    toStatus: BookingStatus,
+  ) {
+    const workshop = await this.findMyWorkshop(userId);
+
+    const result = await this.prisma.booking.updateMany({
+      where: {
+        id: bookingId,
+        workshopId: workshop.id,
+        status: fromStatus,
+      },
+      data: {
+        status: toStatus,
+      },
+    });
+
+    if (result.count === 0) {
+      const booking = await this.prisma.booking.findFirst({
+        where: {
+          id: bookingId,
+          workshopId: workshop.id,
+        },
+      });
+
+      if (!booking) {
+        throw new NotFoundException('Booking not found.');
+      }
+
+      throw new BadRequestException(
+        `Cannot change booking from ${booking.status} to ${toStatus}.`,
+      );
+    }
+
+    return this.prisma.booking.findUnique({
+      where: {
+        id: bookingId,
+      },
+      include: this.bookingInclude,
+    });
+  }
+
+  async confirmBooking(userId: number, bookingId: number) {
+    return this.transitionBooking(
+      userId,
+      bookingId,
+      BookingStatus.PENDING,
+      BookingStatus.CONFIRMED,
+    );
+  }
+
+  async rejectBooking(userId: number, bookingId: number) {
+    return this.transitionBooking(
+      userId,
+      bookingId,
+      BookingStatus.PENDING,
+      BookingStatus.REJECTED,
+    );
+  }
+
+  async startBooking(userId: number, bookingId: number) {
+    return this.transitionBooking(
+      userId,
+      bookingId,
+      BookingStatus.CONFIRMED,
+      BookingStatus.IN_PROGRESS,
+    );
+  }
+
+  async completeBooking(userId: number, bookingId: number) {
+    return this.transitionBooking(
+      userId,
+      bookingId,
+      BookingStatus.IN_PROGRESS,
+      BookingStatus.COMPLETED,
+    );
   }
 }

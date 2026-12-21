@@ -1,19 +1,19 @@
+import { IsIn, IsNumber, IsOptional, Min, IsInt } from 'class-validator';
 
-import {
-    IsInt,
-    IsNumber,
-    IsOptional,
-    Min,
-} from 'class-validator';
+import * as createWorkshopServiceDto from './create-workshop-service.dto.js';
 
 export class UpdateWorkshopServiceDto {
-    @IsOptional()
-    @IsNumber({ maxDecimalPlaces: 2 })
-    @Min(0)
-    price?: number;
+  @IsOptional()
+  @IsIn([...createWorkshopServiceDto.WORKSHOP_SERVICE_TYPES])
+  service?: createWorkshopServiceDto.WorkshopServiceType;
 
-    @IsOptional()
-    @IsInt()
-    @Min(1)
-    duration?: number;
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  price?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  duration?: number;
 }
