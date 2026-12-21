@@ -11,12 +11,13 @@ import { CarsModule } from './cars/cars.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
 import { ChatModule } from './chat/chat.module.js';
 import { MitraModule } from './mitra/mitra.module.js';
+import { ReviewModule } from './review/review.module.js';
 
 @Module({
   imports: [UsersModule, WorkshopsModule, AuthModule, ConfigModule.forRoot({
     isGlobal: true,
     envFilePath: '.env'
-  }), PrismaModule, CarsModule, BookingsModule, ChatModule, MitraModule],
+  }), PrismaModule, CarsModule, BookingsModule, ChatModule, MitraModule, ReviewModule],
   controllers: [AppController],
   providers: [AppService, PrismaService],
 })

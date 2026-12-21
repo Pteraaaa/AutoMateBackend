@@ -13,136 +13,160 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User{
-  id Int @id @default(autoincrement())
+model User {
+  id          Int    @id @default(autoincrement())
   phoneNumber String @unique
-  email String @unique
-  name String
+  email       String @unique
+  name        String
 
   role UserRole @default(CUSTOMER)
 
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 
-  credential Credential?
-  workshop Workshop?
-  cars Car[]
-  bookings Booking[]
+  credential    Credential?
+  workshop      Workshop?
+  cars          Car[]
+  bookings      Booking[]
   conversations Conversation[]
+  reviews       Review[]
 }
 
-model Workshop{
-  id Int @id @default(autoincrement())
-  name String
+model Workshop {
+  id          Int     @id @default(autoincrement())
+  name        String
   description String?
-  address String
-  latitude Float
-  longitude Float
-  rating Float?
-  phoneNumber String @unique
+  address     String
+  latitude    Float
+  longitude   Float
+  rating      Float?
+  phoneNumber String  @unique
 
-  ownerId Int @unique
+  ownerId Int  @unique
   owner   User @relation(fields: [ownerId], references: [id])
 
-  services WorkshopService[]
-  bookings Booking[]
+  services      WorkshopService[]
+  bookings      Booking[]
   conversations Conversation[]
+  reviews       Review[]
 }
 
-model WorkshopService{
-  id Int @id @default(autoincrement())
-  service ServiceType
-  price Decimal @db.Decimal(10, 2)
+model WorkshopService {
+  id       Int         @id @default(autoincrement())
+  service  ServiceType
+  price    Decimal     @db.Decimal(10, 2)
   duration Int?
 
   workshopId Int
-  workshop Workshop @relation(fields: [workshopId], references: [id])
+  workshop   Workshop @relation(fields: [workshopId], references: [id])
 
   bookings BookingService[]
 
   @@unique([workshopId, service])
 }
 
-model Credential{
-  id Int @id @default(autoincrement())
+model Credential {
+  id       Int    @id @default(autoincrement())
   password String
 
-  userId Int @unique
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int  @unique
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-model Car{
-  id Int @id @default(autoincrement())
-  brand String
-  model String
-  year Int
-  licensePlate String @unique
-  color String?
+model Car {
+  id           Int          @id @default(autoincrement())
+  brand        String
+  model        String
+  year         Int
+  licensePlate String       @unique
+  color        String?
   transmission Transmission
-  fuelType FuelType
-  createdAt DateTime @default(now())
+  fuelType     FuelType
+  createdAt    DateTime     @default(now())
 
   ownerId Int
-  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner   User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   bookings Booking[]
 }
 
-model Booking{
-  id Int @id @default(autoincrement())
+model Booking {
+  id            Int           @id @default(autoincrement())
   appointmentAt DateTime
-  totalPrice Decimal @db.Decimal(10, 2) 
-  notes String?
-  status BookingStatus @default(PENDING)
+  totalPrice    Decimal       @db.Decimal(10, 2)
+  notes         String?
+  status        BookingStatus @default(PENDING)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   userId Int
-  user User @relation(fields: [userId], references: [id])
+  user   User @relation(fields: [userId], references: [id])
 
   carId Int
-  car Car @relation(fields: [carId], references: [id])
+  car   Car @relation(fields: [carId], references: [id])
 
   workshopId Int
-  workshop Workshop @relation(fields: [workshopId], references: [id])
+  workshop   Workshop @relation(fields: [workshopId], references: [id])
 
-  services BookingService[]
+  services      BookingService[]
   conversations Conversation[]
+  review        Review?
 }
 
-model BookingService{
+model BookingService {
   id Int @id @default(autoincrement())
-  
+
   bookedPrice Decimal @db.Decimal(10, 2)
 
   bookingId Int
-  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   workshopServiceId Int
-  workshopService WorkshopService @relation(fields: [workshopServiceId], references: [id])
+  workshopService   WorkshopService @relation(fields: [workshopServiceId], references: [id])
 
   @@unique([bookingId, workshopServiceId])
 }
 
-enum UserRole{
+model Review {
+  id Int @id @default(autoincrement())
+
+  rating  Int
+  comment String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  workshopId Int
+  workshop   Workshop @relation(fields: [workshopId], references: [id])
+
+  bookingId Int     @unique
+  booking   Booking @relation(fields: [bookingId], references: [id])
+
+  @@index([workshopId, createdAt])
+}
+
+enum UserRole {
   CUSTOMER
   WORKSHOP
 }
 
-enum Transmission{
+enum Transmission {
   MANUAL
   AUTOMATIC
 }
 
-enum FuelType{
+enum FuelType {
   GAS
   DIESEL
   ELECTRIC
   HYBRID
 }
 
-enum ServiceType{
+enum ServiceType {
   ROUTINE
   OIL_FILTER
   BRAKES
@@ -163,25 +187,25 @@ enum BookingStatus {
 }
 
 model Conversation {
-  id Int @id @default(autoincrement())
-  kind ConversationKind @default(WORKSHOP)
+  id          Int              @id @default(autoincrement())
+  kind        ConversationKind @default(WORKSHOP)
   contactName String?
-  subtitle String?
-  badge String?
-  tag String?
-  detail String?
-  avatarKey String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt @default(now())
+  subtitle    String?
+  badge       String?
+  tag         String?
+  detail      String?
+  avatarKey   String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @default(now()) @updatedAt
 
   userId Int
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   workshopId Int
-  workshop Workshop @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+  workshop   Workshop @relation(fields: [workshopId], references: [id], onDelete: Cascade)
 
   bookingId Int?
-  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  booking   Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
 
   messages Message[]
 
@@ -189,21 +213,21 @@ model Conversation {
 }
 
 model Message {
-  id Int @id @default(autoincrement())
-  sender MessageSender
-  type MessageType @default(TEXT)
-  text String @default("")
-  imageKey String?
-  title String?
-  description String?
-  note String?
-  price Decimal? @db.Decimal(10, 2)
+  id             Int             @id @default(autoincrement())
+  sender         MessageSender
+  type           MessageType     @default(TEXT)
+  text           String          @default("")
+  imageKey       String?
+  title          String?
+  description    String?
+  note           String?
+  price          Decimal?        @db.Decimal(10, 2)
   estimateStatus EstimateStatus?
-  readAt DateTime?
-  createdAt DateTime @default(now())
+  readAt         DateTime?
+  createdAt      DateTime        @default(now())
 
   conversationId Int
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([conversationId, createdAt])
 }
