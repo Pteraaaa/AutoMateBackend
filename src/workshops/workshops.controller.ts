@@ -18,6 +18,7 @@ import { WorkshopsService } from './workshops.service.js';
 
 import { CreateWorkshopDto } from './dto/create-workshop.dto.js';
 import { UpdateWorkshopDto } from './dto/update-workshop.dto.js';
+import { FilterWorkshopDto } from './dto/filter-workshop.dto.js';
 
 import { CreateWorkshopServiceDto } from './dto/create-workshop-service.dto.js';
 import { UpdateWorkshopServiceDto } from './dto/update-workshop-service.dto.js';
@@ -25,6 +26,7 @@ import { UpdateWorkshopServiceDto } from './dto/update-workshop-service.dto.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/role.guard.js';
 import { Roles } from '../auth/decorator/role.decorator.js';
+import { FilterBookingDto } from '../bookings/dto/filter-booking.dto.js';
 
 @Controller('workshops')
 export class WorkshopsController {
@@ -98,12 +100,8 @@ export class WorkshopsController {
   @Get('me/bookings')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('WORKSHOP')
-  getMyBookings(
-    @Req() req: any,
-    @Query('status', new ParseEnumPipe(BookingStatus, { optional: true }))
-    status?: BookingStatus,
-  ) {
-    return this.workshopsService.findMyBookings(req.user.userId, status);
+  getMyBookings(@Req() req: any, @Query() filters: FilterBookingDto) {
+    return this.workshopsService.findMyBookings(req.user.userId, filters);
   }
 
   @Get('me/bookings/:id')
@@ -146,8 +144,8 @@ export class WorkshopsController {
   // =====================================
 
   @Get()
-  findAll() {
-    return this.workshopsService.findAll();
+  findAll(@Query() filters: FilterWorkshopDto) {
+    return this.workshopsService.findAll(filters);
   }
 
   @Get(':id')

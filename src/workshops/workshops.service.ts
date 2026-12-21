@@ -10,7 +10,9 @@ import { UpdateWorkshopDto } from './dto/update-workshop.dto.js';
 import { CreateWorkshopServiceDto } from './dto/create-workshop-service.dto.js';
 import type { WorkshopServiceType } from './dto/create-workshop-service.dto.js';
 import { UpdateWorkshopServiceDto } from './dto/update-workshop-service.dto.js';
+import { FilterWorkshopDto } from './dto/filter-workshop.dto.js';
 import { BookingStatus } from '@prisma/client';
+import { FilterBookingDto } from '../bookings/dto/filter-booking.dto.js';
 
 @Injectable()
 export class WorkshopsService {
@@ -34,13 +36,68 @@ export class WorkshopsService {
   };
 
   // Retrieve all workshops and their services
-  async findAll() {
+
+  async findAll(filters: FilterWorkshopDto) {
+    const {
+      search,
+      location,
+      service,
+      minRating,
+      sortBy = 'name',
+      order = 'asc',
+    } = filters;
+
     return this.prisma.workshop.findMany({
+      where: {
+        AND: [
+          // Search workshop name
+          search
+            ? {
+                name: {
+                  contains: search,
+                  mode: 'insensitive',
+                },
+              }
+            : {},
+
+          // Search workshop address
+          location
+            ? {
+                address: {
+                  contains: location,
+                  mode: 'insensitive',
+                },
+              }
+            : {},
+
+          // Filter by service type
+          service
+            ? {
+                services: {
+                  some: {
+                    service: service as any,
+                  },
+                },
+              }
+            : {},
+
+          // Minimum rating
+          minRating !== undefined
+            ? {
+                rating: {
+                  gte: Number(minRating),
+                },
+              }
+            : {},
+        ],
+      },
+
       include: {
         services: true,
       },
+
       orderBy: {
-        name: 'asc',
+        [sortBy]: order,
       },
     });
   }
@@ -382,15 +439,73 @@ export class WorkshopsService {
     }
   }
 
-  async findMyBookings(userId: number, status?: BookingStatus) {
+  async findMyBookings(userId: number, filters: FilterBookingDto) {
     const workshop = await this.findMyWorkshop(userId);
+
+    const { status, date, startDate, endDate, customerName } = filters;
+
+    const appointmentAt: {
+      gte?: Date;
+      lt?: Date;
+    } = {};
+
+    if (date) {
+      const selectedDate = new Date(date);
+
+      const nextDate = new Date(selectedDate);
+      nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+
+      appointmentAt.gte = selectedDate;
+      appointmentAt.lt = nextDate;
+    } else {
+      if (startDate) {
+        appointmentAt.gte = new Date(startDate);
+      }
+
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setUTCDate(end.getUTCDate() + 1);
+        appointmentAt.lt = end;
+      }
+    }
 
     return this.prisma.booking.findMany({
       where: {
         workshopId: workshop.id,
+
         ...(status ? { status } : {}),
+
+        ...(Object.keys(appointmentAt).length > 0 ? { appointmentAt } : {}),
+
+        ...(customerName
+          ? {
+              user: {
+                name: {
+                  contains: customerName,
+                  mode: 'insensitive',
+                },
+              },
+            }
+          : {}),
       },
-      include: this.bookingInclude,
+
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phoneNumber: true,
+          },
+        },
+        car: true,
+        services: {
+          include: {
+            workshopService: true,
+          },
+        },
+      },
+
       orderBy: {
         appointmentAt: 'asc',
       },

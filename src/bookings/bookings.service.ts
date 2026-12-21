@@ -7,6 +7,7 @@ import {
 import { Prisma, BookingStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
+import { FilterBookingDto } from './dto/filter-booking.dto.js';
 
 @Injectable()
 export class BookingsService {
@@ -94,11 +95,43 @@ export class BookingsService {
     });
   }
 
-  async findMyBookings(userId: number) {
+  async findMyBookings(userId: number, filters: FilterBookingDto) {
+    const { status, date, startDate, endDate } = filters;
+
+    const appointmentAt: {
+      gte?: Date;
+      lt?: Date;
+    } = {};
+
+    if (date) {
+      const selectedDate = new Date(date);
+
+      const nextDate = new Date(selectedDate);
+      nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+
+      appointmentAt.gte = selectedDate;
+      appointmentAt.lt = nextDate;
+    } else {
+      if (startDate) {
+        appointmentAt.gte = new Date(startDate);
+      }
+
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setUTCDate(end.getUTCDate() + 1);
+        appointmentAt.lt = end;
+      }
+    }
+
     return this.prisma.booking.findMany({
       where: {
         userId,
+
+        ...(status ? { status } : {}),
+
+        ...(Object.keys(appointmentAt).length > 0 ? { appointmentAt } : {}),
       },
+
       include: {
         car: true,
         workshop: true,
@@ -108,6 +141,7 @@ export class BookingsService {
           },
         },
       },
+
       orderBy: {
         createdAt: 'desc',
       },
