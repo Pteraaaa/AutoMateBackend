@@ -1,63 +1,41 @@
-import {
-  ConflictException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { UsersService } from '../users/users.service.js';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { FirebaseAdminService } from './firebase-admin.service.js';
-import { FirebaseRegisterDto } from './dto/firebase-register.dto.js';
+import { RegisterDto } from './dto/register.dto.js';
 
 @Injectable()
 export class AuthService {
   constructor(
     private usersService: UsersService,
     private jwtService: JwtService,
-    private firebaseAdminService: FirebaseAdminService,
   ) {}
 
-  async registerWithFirebase(firebaseRegisterDto: FirebaseRegisterDto) {
-    let decodedToken;
-
-    try {
-      decodedToken = await this.firebaseAdminService.verifyIdToken(
-        firebaseRegisterDto.idToken,
-      );
-    } catch {
-      throw new UnauthorizedException('Invalid Firebase ID token');
-    }
-
-    const phoneNumber = decodedToken.phone_number;
-
-    if (!phoneNumber) {
-      throw new UnauthorizedException(
-        'Firebase account has no verified phone number',
-      );
-    }
-
+  async register(registerDto: RegisterDto) {
     const existingEmail = await this.usersService.findUserByEmail(
-      firebaseRegisterDto.email,
+      registerDto.email,
     );
 
     if (existingEmail) {
       throw new ConflictException('Email already exists');
     }
 
-    const existingPhone =
-      await this.usersService.findUserByPhoneNumber(phoneNumber);
+    const existingPhone = await this.usersService.findUserByPhoneNumber(
+      registerDto.phoneNumber,
+    );
 
     if (existingPhone) {
       throw new ConflictException('Phone number already registered');
     }
 
-    const hashedPassword = await bcrypt.hash(firebaseRegisterDto.password, 10);
+    const hashedPassword = await bcrypt.hash(registerDto.password, 10);
+
     try {
       return await this.usersService.createUser({
-        name: firebaseRegisterDto.name,
-        email: firebaseRegisterDto.email,
+        name: registerDto.name,
+        email: registerDto.email,
+        phoneNumber: registerDto.phoneNumber,
         password: hashedPassword,
-        phoneNumber,
       });
     } catch (error: unknown) {
       if (
@@ -68,6 +46,7 @@ export class AuthService {
       ) {
         throw new ConflictException('Email or phone number already registered');
       }
+
       throw error;
     }
   }
@@ -94,8 +73,6 @@ export class AuthService {
   }
 
   async login(user: any) {
-    console.log('LOGIN USER:', user);
-
     const payload = {
       sub: user.id,
       email: user.email,
@@ -105,33 +82,5 @@ export class AuthService {
     return {
       access_token: this.jwtService.sign(payload),
     };
-  }
-
-  async loginWithFirebase(idToken: string) {
-    let decodedToken;
-
-    try {
-      decodedToken = await this.firebaseAdminService.verifyIdToken(idToken);
-    } catch {
-      throw new UnauthorizedException('Invalid Firebase ID token');
-    }
-
-    const phoneNumber = decodedToken.phone_number;
-
-    if (!phoneNumber) {
-      throw new UnauthorizedException(
-        'Firebase account has no verified phone number',
-      );
-    }
-
-    const user = await this.usersService.findUserByPhoneNumber(phoneNumber);
-
-    if (!user) {
-      throw new UnauthorizedException(
-        'No AutoMate account is registered with this phone number',
-      );
-    }
-
-    return this.login(user);
   }
 }

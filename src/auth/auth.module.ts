@@ -7,8 +7,6 @@ import { PassportModule } from '@nestjs/passport';
 import { LocalStrategy } from './local.strategy.js';
 import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './jwt.strategy.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { FirebaseAdminService } from './firebase-admin.service.js';
 import { RolesGuard } from './guards/role.guard.js';
 
 @Module({
@@ -26,14 +24,7 @@ import { RolesGuard } from './guards/role.guard.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [
-    AuthService,
-    LocalStrategy,
-    JwtStrategy,
-    PrismaService,
-    FirebaseAdminService,
-    RolesGuard,
-  ],
+  providers: [AuthService, LocalStrategy, JwtStrategy, RolesGuard],
   exports: [AuthService],
 })
 export class AuthModule {}
