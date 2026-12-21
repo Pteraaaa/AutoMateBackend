@@ -62,8 +62,7 @@ async findUserProfileById(userId: number) {
       name: true,
       email: true,
       phoneNumber: true,
-
-      // Include the user's registered cars
+      role: true,
       cars: {
         orderBy: {
           createdAt: 'desc',
