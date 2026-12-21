@@ -172,6 +172,7 @@ describe('AuthService', () => {
       id: 1,
       phoneNumber,
       email: 'test@example.com',
+      role: 'USER',
     };
 
     firebaseAdminService.verifyIdToken.mockResolvedValue({
@@ -194,6 +195,7 @@ describe('AuthService', () => {
     expect(jwtService.sign).toHaveBeenCalledWith({
       sub: user.id,
       email: user.email,
+      role: user.role,
     });
 
     expect(result).toEqual({

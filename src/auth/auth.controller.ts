@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseGuards, Request } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Request, HttpCode, HttpStatus, } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { LocalAuthGuard } from './local-auth.guard.js';
 import { FirebaseLoginDto } from './dto/firebase-login.dto.js';
@@ -9,10 +9,11 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register/firebase')
+  @HttpCode(HttpStatus.NO_CONTENT)
   async registerWithFirebase(
     @Body() firebaseRegisterDto: FirebaseRegisterDto,
-  ) {
-    return this.authService.registerWithFirebase(firebaseRegisterDto);
+  ): Promise<void> {
+    await this.authService.registerWithFirebase(firebaseRegisterDto);
   }
 
   @Post('login/firebase')
