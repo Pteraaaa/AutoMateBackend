@@ -18,6 +18,18 @@ export class FilterWorkshopDto {
   minRating?: string;
 
   @IsOptional()
+  @IsNumberString()
+  latitude?: string;
+
+  @IsOptional()
+  @IsNumberString()
+  longitude?: string;
+
+  @IsOptional()
+  @IsNumberString()
+  radiusKm?: string;
+
+  @IsOptional()
   @IsIn(['name', 'rating'])
   sortBy?: 'name' | 'rating';
 

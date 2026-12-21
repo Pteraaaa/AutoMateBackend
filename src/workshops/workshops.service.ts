@@ -43,14 +43,50 @@ export class WorkshopsService {
       location,
       service,
       minRating,
+      latitude,
+      longitude,
+      radiusKm,
       sortBy = 'name',
       order = 'asc',
     } = filters;
 
-    return this.prisma.workshop.findMany({
+    // Latitude and longitude must be provided together.
+    if ((latitude === undefined) !== (longitude === undefined)) {
+      throw new BadRequestException(
+        'Both latitude and longitude are required.',
+      );
+    }
+
+    const userLatitude = latitude !== undefined ? Number(latitude) : undefined;
+
+    const userLongitude =
+      longitude !== undefined ? Number(longitude) : undefined;
+
+    const radius = radiusKm !== undefined ? Number(radiusKm) : undefined;
+
+    // Validate coordinate ranges.
+    if (
+      userLatitude !== undefined &&
+      (userLatitude < -90 || userLatitude > 90)
+    ) {
+      throw new BadRequestException('Invalid latitude.');
+    }
+
+    if (
+      userLongitude !== undefined &&
+      (userLongitude < -180 || userLongitude > 180)
+    ) {
+      throw new BadRequestException('Invalid longitude.');
+    }
+
+    if (radius !== undefined && radius <= 0) {
+      throw new BadRequestException('radiusKm must be greater than zero.');
+    }
+
+    // Keep your existing workshop filters.
+    const workshops = await this.prisma.workshop.findMany({
       where: {
         AND: [
-          // Search workshop name
           search
             ? {
                 name: {
@@ -60,7 +96,6 @@ export class WorkshopsService {
               }
             : {},
 
-          // Search workshop address
           location
             ? {
                 address: {
@@ -70,7 +105,6 @@ export class WorkshopsService {
               }
             : {},
 
-          // Filter by service type
           service
             ? {
                 services: {
@@ -81,7 +115,6 @@ export class WorkshopsService {
               }
             : {},
 
-          // Minimum rating
           minRating !== undefined
             ? {
                 rating: {
@@ -91,15 +124,72 @@ export class WorkshopsService {
             : {},
         ],
       },
-
       include: {
         services: true,
       },
-
-      orderBy: {
-        [sortBy]: order,
-      },
+      ...(userLatitude === undefined
+        ? {
+            orderBy: {
+              [sortBy]: order,
+            },
+          }
+        : {}),
     });
+
+    // If no customer location was provided,
+    // preserve the original workshop listing behavior.
+    if (userLatitude === undefined || userLongitude === undefined) {
+      return workshops;
+    }
+
+    // Calculate distance using the Haversine formula.
+    const toRadians = (degrees: number) => degrees * (Math.PI / 180);
+
+    const calculateDistance = (
+      workshopLatitude: number,
+      workshopLongitude: number,
+    ) => {
+      const earthRadiusKm = 6371;
+
+      const lat1 = toRadians(userLatitude);
+      const lat2 = toRadians(workshopLatitude);
+
+      const deltaLat = toRadians(workshopLatitude - userLatitude);
+
+      const deltaLon = toRadians(workshopLongitude - userLongitude);
+
+      const a =
+        Math.sin(deltaLat / 2) ** 2 +
+        Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLon / 2) ** 2;
+
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+      return earthRadiusKm * c;
+    };
+
+    // Add distance to each workshop.
+    const workshopsWithDistance = workshops.map((workshop) => {
+      const distanceKm = calculateDistance(
+        workshop.latitude,
+        workshop.longitude,
+      );
+
+      return {
+        ...workshop,
+        distanceKm: Number(distanceKm.toFixed(2)),
+      };
+    });
+
+    // Apply optional radius filter.
+    const filteredWorkshops =
+      radius !== undefined
+        ? workshopsWithDistance.filter(
+            (workshop) => workshop.distanceKm <= radius,
+          )
+        : workshopsWithDistance;
+
+    // Nearest workshops first.
+    return filteredWorkshops.sort((a, b) => a.distanceKm - b.distanceKm);
   }
 
   // Retrieve one workshop by ID
