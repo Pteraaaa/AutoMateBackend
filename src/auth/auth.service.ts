@@ -31,12 +31,21 @@ export class AuthService {
     const hashedPassword = await bcrypt.hash(registerDto.password, 10);
 
     try {
-      return await this.usersService.createUser({
+      const user = await this.usersService.createUser({
         name: registerDto.name,
         email: registerDto.email,
         phoneNumber: registerDto.phoneNumber,
         password: hashedPassword,
       });
+
+      return {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phoneNumber: user.phoneNumber,
+        role: user.role,
+        createdAt: user.createdAt,
+      };
     } catch (error: unknown) {
       if (
         typeof error === 'object' &&
@@ -44,7 +53,9 @@ export class AuthService {
         'code' in error &&
         error.code === 'P2002'
       ) {
-        throw new ConflictException('Email or phone number already registered');
+        throw new ConflictException(
+          'Email or phone number already registered',
+        );
       }
 
       throw error;
@@ -81,6 +92,7 @@ export class AuthService {
 
     return {
       access_token: this.jwtService.sign(payload),
+      role: user.role,
     };
   }
 }

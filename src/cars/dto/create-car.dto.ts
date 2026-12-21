@@ -2,6 +2,7 @@ import {
   IsString,
   IsInt,
   IsIn,
+  IsOptional,
   Min,
   Max,
   MinLength,
@@ -26,6 +27,11 @@ export class CreateCarDto {
   @MinLength(1)
   @MaxLength(20)
   licensePlate: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  color?: string;
 
   @IsIn(['MANUAL', 'AUTOMATIC'])
   transmission: 'MANUAL' | 'AUTOMATIC';
