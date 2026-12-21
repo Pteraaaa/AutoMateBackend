@@ -9,12 +9,14 @@ import { PrismaService } from './prisma/prisma.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { CarsModule } from './cars/cars.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
+import { ChatModule } from './chat/chat.module.js';
+import { MitraModule } from './mitra/mitra.module.js';
 
 @Module({
   imports: [UsersModule, WorkshopsModule, AuthModule, ConfigModule.forRoot({
     isGlobal: true,
     envFilePath: '.env'
-  }), PrismaModule, CarsModule, BookingsModule],
+  }), PrismaModule, CarsModule, BookingsModule, ChatModule, MitraModule],
   controllers: [AppController],
   providers: [AppService, PrismaService],
 })

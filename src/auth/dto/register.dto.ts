@@ -17,7 +17,8 @@ export class RegisterDto {
   email: string;
 
   @IsString()
-  @MinLength(7)
+  @IsNotEmpty({ message: 'Kata sandi tidak boleh kosong' })
+  @MinLength(8, { message: 'Kata sandi minimal 8 karakter' })
   @MaxLength(256)
   password: string;
 
