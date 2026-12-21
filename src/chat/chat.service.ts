@@ -46,39 +46,42 @@ export class ChatService {
     };
   }
 
+  // Pesan terakhir tiap percakapan dalam SATU query (sebelumnya satu query per percakapan)
+  private lastMessages(conversationWhere: object) {
+    return this.prisma.message.findMany({
+      where: { conversation: conversationWhere },
+      distinct: ['conversationId'],
+      orderBy: [{ conversationId: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      select: { conversationId: true, type: true, text: true, title: true, createdAt: true },
+    });
+  }
+
   async listConversations(userId: number) {
-    const rowsQ = this.prisma.conversation.findMany({
-      where: { userId },
-      include: {
-        workshop: true,
-        booking: true,
-        messages: { orderBy: { createdAt: 'desc' }, take: 1 },
-        _count: {
-          select: {
-            messages: {
-              where: { sender: 'WORKSHOP', readAt: null },
-            },
-          },
-        },
-      },
-    });
+    // Semua query berdiri sendiri dan dijalankan bersamaan, jadi cukup menunggu sekali
+    const [rows, lastMessages, unreadRows, pending, active] = await Promise.all([
+      this.prisma.conversation.findMany({
+        where: { userId },
+        include: { workshop: { select: { name: true } } },
+      }),
+      this.lastMessages({ userId }),
+      this.prisma.message.groupBy({
+        by: ['conversationId'],
+        where: { sender: 'WORKSHOP', readAt: null, conversation: { userId } },
+        _count: { _all: true },
+      }),
+      this.prisma.message.findMany({
+        where: { type: 'ESTIMATE', estimateStatus: 'WAITING', conversation: { userId } },
+        select: { conversationId: true },
+      }),
+      // Status servis ditentukan dari reservasi pelanggan di bengkel yang sama
+      this.prisma.booking.findMany({
+        where: { userId, status: { in: ['CONFIRMED', 'IN_PROGRESS'] } },
+        select: { workshopId: true, status: true },
+      }),
+    ]);
 
-    const pendingQ = this.prisma.message.findMany({
-      where: {
-        type: 'ESTIMATE',
-        estimateStatus: 'WAITING',
-        conversation: { userId },
-      },
-      select: { conversationId: true },
-    });
-
-    // Status servis ditentukan dari reservasi pelanggan di bengkel yang sama
-    const activeQ = this.prisma.booking.findMany({
-      where: { userId, status: { in: ['CONFIRMED', 'IN_PROGRESS'] } },
-      select: { workshopId: true, status: true },
-    });
-    // Tiga query dijalankan bersamaan, bukan berurutan, supaya daftar chat cepat dimuat
-    const [rows, pending, active] = await Promise.all([rowsQ, pendingQ, activeQ]);
+    const lastBy = new Map(lastMessages.map((m) => [m.conversationId, m] as const));
+    const unreadBy = new Map(unreadRows.map((r) => [r.conversationId, r._count._all] as const));
     const pendingIds = new Set(pending.map((p) => p.conversationId));
     const statusByWorkshop = new Map<number, string>();
     for (const b of active) {
@@ -88,7 +91,7 @@ export class ChatService {
     }
 
     const result = rows.map((c) => {
-      const last = c.messages[0];
+      const last = lastBy.get(c.id);
       const status = statusByWorkshop.get(c.workshopId);
       return {
         id: c.id,
@@ -96,7 +99,7 @@ export class ChatService {
         subtitle: c.subtitle ?? c.workshop.name,
         preview: last ? this.preview(last) : '',
         lastMessageAt: last?.createdAt ?? c.createdAt,
-        unread: c._count.messages,
+        unread: unreadBy.get(c.id) ?? 0,
         badge: c.badge,
         tag: c.tag ?? '',
         detail: c.detail ?? '',
@@ -118,32 +121,35 @@ export class ChatService {
 
   // Untuk pemilik bengkel: daftar percakapan dengan pelanggan
   async listForWorkshop(userId: number) {
-    const rowsQ = this.prisma.conversation.findMany({
-      where: { workshop: { ownerId: userId } },
-      include: {
-        user: { select: { name: true } },
-        workshop: { select: { name: true } },
-        messages: { orderBy: { createdAt: 'desc' }, take: 1 },
-        // Pesan dari pelanggan yang belum dibaca bengkel
-        _count: { select: { messages: { where: { sender: 'CUSTOMER', readAt: null } } } },
-      },
-    });
+    const scope = { workshop: { ownerId: userId } };
+    const [rows, lastMessages, unreadRows, pending, active] = await Promise.all([
+      this.prisma.conversation.findMany({
+        where: scope,
+        include: {
+          user: { select: { name: true } },
+          workshop: { select: { name: true } },
+        },
+      }),
+      this.lastMessages(scope),
+      // Pesan dari pelanggan yang belum dibaca bengkel
+      this.prisma.message.groupBy({
+        by: ['conversationId'],
+        where: { sender: 'CUSTOMER', readAt: null, conversation: scope },
+        _count: { _all: true },
+      }),
+      this.prisma.message.findMany({
+        where: { type: 'ESTIMATE', estimateStatus: 'WAITING', conversation: scope },
+        select: { conversationId: true },
+      }),
+      // Servis berjalan = reservasi pelanggan itu yang CONFIRMED / IN_PROGRESS
+      this.prisma.booking.findMany({
+        where: { workshop: { ownerId: userId }, status: { in: ['CONFIRMED', 'IN_PROGRESS'] } },
+        select: { userId: true, status: true },
+      }),
+    ]);
 
-    const pendingQ = this.prisma.message.findMany({
-      where: {
-        type: 'ESTIMATE',
-        estimateStatus: 'WAITING',
-        conversation: { workshop: { ownerId: userId } },
-      },
-      select: { conversationId: true },
-    });
-
-    // Servis yang sedang berjalan = reservasi pelanggan itu yang CONFIRMED / IN_PROGRESS
-    const activeQ = this.prisma.booking.findMany({
-      where: { workshop: { ownerId: userId }, status: { in: ['CONFIRMED', 'IN_PROGRESS'] } },
-      select: { userId: true, status: true },
-    });
-    const [rows, pending, active] = await Promise.all([rowsQ, pendingQ, activeQ]);
+    const lastBy = new Map(lastMessages.map((m) => [m.conversationId, m] as const));
+    const unreadBy = new Map(unreadRows.map((r) => [r.conversationId, r._count._all] as const));
     const pendingIds = new Set(pending.map((p) => p.conversationId));
     const statusByUser = new Map<number, string>();
     for (const b of active) {
@@ -153,7 +159,7 @@ export class ChatService {
     }
 
     const result = rows.map((c) => {
-      const last = c.messages[0];
+      const last = lastBy.get(c.id);
       const status = statusByUser.get(c.userId);
       return {
         id: c.id,
@@ -161,7 +167,7 @@ export class ChatService {
         subtitle: c.workshop.name,
         preview: last ? this.preview(last) : '',
         lastMessageAt: last?.createdAt ?? c.createdAt,
-        unread: c._count.messages,
+        unread: unreadBy.get(c.id) ?? 0,
         badge: null,
         tag: '',
         detail: '',
@@ -381,7 +387,7 @@ export class ChatService {
     if (!message || message.type !== 'ESTIMATE') {
       throw new NotFoundException('Estimasi tidak ditemukan');
     }
-    const { isCustomer } = await this.access(userId, message.conversationId);
+    const { isCustomer, conversation } = await this.access(userId, message.conversationId);
     if (!isCustomer) {
       throw new ForbiddenException('Hanya pelanggan yang boleh menjawab estimasi');
     }
@@ -389,19 +395,46 @@ export class ChatService {
       throw new BadRequestException('Estimasi ini sudah dijawab');
     }
 
+    // Estimasi yang disetujui menambah total biaya reservasi yang sedang berjalan
+    const booking = approved
+      ? ((await this.prisma.booking.findFirst({
+          where: { userId: conversation.userId, workshopId: conversation.workshopId, status: 'IN_PROGRESS' },
+          orderBy: { id: 'desc' },
+          select: { id: true },
+        })) ??
+        (await this.prisma.booking.findFirst({
+          where: { userId: conversation.userId, workshopId: conversation.workshopId, status: 'CONFIRMED' },
+          orderBy: { id: 'desc' },
+          select: { id: true },
+        })))
+      : null;
+
     const [updated] = await this.prisma.$transaction([
       this.prisma.message.update({
         where: { id: messageId },
         data: { estimateStatus: approved ? 'APPROVED' : 'REJECTED' },
       }),
+      // Dikirim atas nama pelanggan supaya bengkel mendapat penanda "belum dibaca"
       this.prisma.message.create({
         data: {
           conversationId: message.conversationId,
-          sender: 'SYSTEM',
+          sender: 'CUSTOMER',
           type: 'INFO',
-          text: `Anda ${approved ? 'menyetujui' : 'menunda'} ${message.title ?? 'estimasi'}`,
+          text: `Pelanggan ${approved ? 'menyetujui' : 'menunda'} ${message.title ?? 'estimasi'}`,
         },
       }),
+      this.prisma.conversation.update({
+        where: { id: message.conversationId },
+        data: { updatedAt: new Date() },
+      }),
+      ...(booking
+        ? [
+            this.prisma.booking.update({
+              where: { id: booking.id },
+              data: { totalPrice: { increment: message.price ?? 0 } },
+            }),
+          ]
+        : []),
     ]);
     return this.mapMessage(updated, true);
   }
