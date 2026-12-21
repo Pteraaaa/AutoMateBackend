@@ -1,4 +1,8 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { UsersService } from '../users/users.service.js';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -8,14 +12,12 @@ import { FirebaseRegisterDto } from './dto/firebase-register.dto.js';
 @Injectable()
 export class AuthService {
   constructor(
-    private usersService: UsersService, 
-    private jwtService: JwtService, 
-    private firebaseAdminService: FirebaseAdminService
-  ){}
+    private usersService: UsersService,
+    private jwtService: JwtService,
+    private firebaseAdminService: FirebaseAdminService,
+  ) {}
 
-  async registerWithFirebase(
-    firebaseRegisterDto: FirebaseRegisterDto,
-  ) {
+  async registerWithFirebase(firebaseRegisterDto: FirebaseRegisterDto) {
     let decodedToken;
 
     try {
@@ -42,18 +44,14 @@ export class AuthService {
       throw new ConflictException('Email already exists');
     }
 
-    const existingPhone = await this.usersService.findUserByPhoneNumber(
-      phoneNumber,
-    );
+    const existingPhone =
+      await this.usersService.findUserByPhoneNumber(phoneNumber);
 
     if (existingPhone) {
       throw new ConflictException('Phone number already registered');
     }
 
-    const hashedPassword = await bcrypt.hash(
-      firebaseRegisterDto.password,
-      10,
-    );
+    const hashedPassword = await bcrypt.hash(firebaseRegisterDto.password, 10);
     try {
       return await this.usersService.createUser({
         name: firebaseRegisterDto.name,
@@ -68,24 +66,25 @@ export class AuthService {
         'code' in error &&
         error.code === 'P2002'
       ) {
-        throw new ConflictException(
-          'Email or phone number already registered',
-        );
+        throw new ConflictException('Email or phone number already registered');
       }
       throw error;
     }
   }
 
-  async validateUser(email: string, pass: string){
-    const user = await this.usersService.findUserWithCredentialByEmail(email)
+  async validateUser(email: string, pass: string) {
+    const user = await this.usersService.findUserWithCredentialByEmail(email);
 
-    if(!user || !user.credential){
+    if (!user || !user.credential) {
       return null;
     }
 
-    const isPasswordValid = await bcrypt.compare(pass, user.credential.password);
+    const isPasswordValid = await bcrypt.compare(
+      pass,
+      user.credential.password,
+    );
 
-    if(!isPasswordValid){
+    if (!isPasswordValid) {
       return null;
     }
 
@@ -94,19 +93,25 @@ export class AuthService {
     return userData;
   }
 
-  async login(user: any){
-    const payload = { sub: user.id, email: user.email,}
-    return{
-      access_token: this.jwtService.sign(payload)
-    }
+  async login(user: any) {
+    console.log('LOGIN USER:', user);
+
+    const payload = {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+    };
+
+    return {
+      access_token: this.jwtService.sign(payload),
+    };
   }
 
   async loginWithFirebase(idToken: string) {
     let decodedToken;
 
     try {
-      decodedToken =
-        await this.firebaseAdminService.verifyIdToken(idToken);
+      decodedToken = await this.firebaseAdminService.verifyIdToken(idToken);
     } catch {
       throw new UnauthorizedException('Invalid Firebase ID token');
     }
@@ -119,8 +124,7 @@ export class AuthService {
       );
     }
 
-    const user =
-      await this.usersService.findUserByPhoneNumber(phoneNumber);
+    const user = await this.usersService.findUserByPhoneNumber(phoneNumber);
 
     if (!user) {
       throw new UnauthorizedException(

@@ -1,11 +1,14 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateWorkshopDto } from './dto/create-workshop.dto.js';
 import { UpdateWorkshopDto } from './dto/update-workshop.dto.js';
 import { CreateWorkshopServiceDto } from './dto/create-workshop-service.dto.js';
 import type { WorkshopServiceType } from './dto/create-workshop-service.dto.js';
 import { UpdateWorkshopServiceDto } from './dto/update-workshop-service.dto.js';
-
 
 @Injectable()
 export class WorkshopsService {
@@ -35,9 +38,7 @@ export class WorkshopsService {
     });
 
     if (!workshop) {
-      throw new NotFoundException(
-        `Workshop with ID ${id} not found`,
-      );
+      throw new NotFoundException(`Workshop with ID ${id} not found`);
     }
 
     return workshop;
@@ -45,40 +46,41 @@ export class WorkshopsService {
 
   // Remaining CRUD operations will be implemented next
 
-  async create(createWorkshopDto: CreateWorkshopDto) {
-      return this.prisma.workshop.create({
-          data: {
-              name: createWorkshopDto.name,
-              phoneNumber: createWorkshopDto.phoneNumber,
-              address: createWorkshopDto.address,
-              latitude: createWorkshopDto.latitude,
-              longitude: createWorkshopDto.longitude,
-              description: createWorkshopDto.description,
-              rating: createWorkshopDto.rating,
+  async create(ownerId: number, dto: CreateWorkshopDto) {
+    return this.prisma.workshop.create({
+      data: {
+        name: dto.name,
+        phoneNumber: dto.phoneNumber,
+        address: dto.address,
+        latitude: dto.latitude,
+        longitude: dto.longitude,
+        description: dto.description,
+        rating: dto.rating,
+
+        owner: {
+          connect: {
+            id: ownerId,
           },
-          include: {
-              services: true,
-          },
-      });
+        },
+      },
+    });
   }
 
   async update(id: number, updateWorkshopDto: UpdateWorkshopDto) {
-      await this.findOne(id);
+    await this.findOne(id);
 
-      return this.prisma.workshop.update({
-          where: {
-              id,
-          },
-          data: {
-              ...updateWorkshopDto,
-          },
-          include: {
-              services: true,
-          },
-      });
+    return this.prisma.workshop.update({
+      where: {
+        id,
+      },
+      data: {
+        ...updateWorkshopDto,
+      },
+      include: {
+        services: true,
+      },
+    });
   }
-
-
 
   async remove(id: number) {
     await this.findOne(id);
@@ -105,11 +107,7 @@ export class WorkshopsService {
     }
   }
 
-
-  async createService(
-    workshopId: number,
-    createDto: CreateWorkshopServiceDto,
-  ) {
+  async createService(workshopId: number, createDto: CreateWorkshopServiceDto) {
     await this.findOne(workshopId);
 
     try {
@@ -157,13 +155,12 @@ export class WorkshopsService {
   ) {
     await this.findOne(workshopId);
 
-    const workshopService =
-      await this.prisma.workshopService.findFirst({
-        where: {
-          id: serviceId,
-          workshopId,
-        },
-      });
+    const workshopService = await this.prisma.workshopService.findFirst({
+      where: {
+        id: serviceId,
+        workshopId,
+      },
+    });
 
     if (!workshopService) {
       throw new NotFoundException(
@@ -184,13 +181,12 @@ export class WorkshopsService {
   async removeService(workshopId: number, serviceId: number) {
     await this.findOne(workshopId);
 
-    const workshopService =
-      await this.prisma.workshopService.findFirst({
-        where: {
-          id: serviceId,
-          workshopId,
-        },
-      });
+    const workshopService = await this.prisma.workshopService.findFirst({
+      where: {
+        id: serviceId,
+        workshopId,
+      },
+    });
 
     if (!workshopService) {
       throw new NotFoundException(

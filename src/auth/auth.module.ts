@@ -9,6 +9,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './jwt.strategy.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FirebaseAdminService } from './firebase-admin.service.js';
+import { RolesGuard } from './guards/role.guard.js';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { FirebaseAdminService } from './firebase-admin.service.js';
     JwtStrategy,
     PrismaService,
     FirebaseAdminService,
+    RolesGuard,
   ],
   exports: [AuthService],
 })

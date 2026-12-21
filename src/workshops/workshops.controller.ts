@@ -1,17 +1,33 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  ParseIntPipe,
+  UseGuards,
+  Req,
+} from '@nestjs/common';
 import { WorkshopsService } from './workshops.service.js';
 import { CreateWorkshopDto } from './dto/create-workshop.dto.js';
 import { UpdateWorkshopDto } from './dto/update-workshop.dto.js';
 import { CreateWorkshopServiceDto } from './dto/create-workshop-service.dto.js';
 import { UpdateWorkshopServiceDto } from './dto/update-workshop-service.dto.js';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/role.guard.js';
+import { Roles } from '../auth/decorator/role.decorator.js';
 
 @Controller('workshops')
 export class WorkshopsController {
   constructor(private readonly workshopsService: WorkshopsService) {}
 
   @Post()
-  create(@Body() createWorkshopDto: CreateWorkshopDto) {
-    return this.workshopsService.create(createWorkshopDto);
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('WORKSHOP')
+  create(@Req() req: any, @Body() dto: CreateWorkshopDto) {
+    return this.workshopsService.create(req.user.userId, dto);
   }
 
   @Get()
@@ -46,9 +62,7 @@ export class WorkshopsController {
   }
 
   @Get(':id/services')
-  findServices(
-    @Param('id', ParseIntPipe) id: number,
-  ) {
+  findServices(@Param('id', ParseIntPipe) id: number) {
     return this.workshopsService.findServices(id);
   }
 
@@ -58,11 +72,7 @@ export class WorkshopsController {
     @Param('serviceId', ParseIntPipe) serviceId: number,
     @Body() updateDto: UpdateWorkshopServiceDto,
   ) {
-    return this.workshopsService.updateService(
-      id,
-      serviceId,
-      updateDto,
-    );
+    return this.workshopsService.updateService(id, serviceId, updateDto);
   }
 
   @Delete(':id/services/:serviceId')
