@@ -64,6 +64,4 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 /generated/prisma
 
-# Firebase credentials
-automate-e37a6-firebase-adminsdk-*.json
 *.service-account.json
