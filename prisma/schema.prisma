@@ -30,6 +30,7 @@ model User {
   bookings      Booking[]
   conversations Conversation[]
   reviews       Review[]
+  towingRequests TowingRequest[]
 }
 
 model Workshop {
@@ -45,10 +46,16 @@ model Workshop {
   ownerId Int  @unique
   owner   User @relation(fields: [ownerId], references: [id])
 
+  isTowingProvider Boolean @default(false)
+  isAvailable      Boolean @default(true)
+  isOpen24Hours    Boolean @default(false)
+  startingPrice    Decimal @default(0) @db.Decimal(10, 2)
+
   services      WorkshopService[]
   bookings      Booking[]
   conversations Conversation[]
   reviews       Review[]
+  towingRequests TowingRequest[]
 }
 
 model WorkshopService {
@@ -147,6 +154,39 @@ model Review {
   booking   Booking @relation(fields: [bookingId], references: [id])
 
   @@index([workshopId, createdAt])
+}
+
+model TowingRequest {
+  id Int @id @default(autoincrement())
+
+  pickupAddress String
+  pickupLatitude Float?
+  pickupLongitude Float?
+
+  destinationAddress String?
+  destinationLatitude Float?
+  destinationLongitude Float?
+
+  vehicleDescription String
+  notes String?
+
+  estimatedPrice Decimal? @db.Decimal(10, 2)
+  finalPrice Decimal? @db.Decimal(10, 2)
+
+  status TowingRequestStatus @default(REQUESTED)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  customerId Int
+  customer User @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  towingProviderId Int
+  towingProvider Workshop @relation(fields: [towingProviderId], references: [id], onDelete: Restrict)
+
+  @@index([customerId, createdAt])
+
+  @@index([towingProviderId, status])
 }
 
 enum UserRole {
@@ -256,4 +296,15 @@ enum EstimateStatus {
   WAITING
   APPROVED
   REJECTED
+}
+
+enum TowingRequestStatus {
+  REQUESTED
+  ACCEPTED
+  REJECTED
+  DRIVER_EN_ROUTE
+  ARRIVED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
 }
