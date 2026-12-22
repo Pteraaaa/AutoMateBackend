@@ -10,7 +10,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = "postgresql://postgres.zetisoyrkfehvovqxhyw:SFywLkSDHVNb8B2A@aws-1-ap-southeast-2.pooler.supabase.com:5432/postgres?pgbouncer=true"
+  url      = env("DATABASE_URL")
 }
 
 model User {
